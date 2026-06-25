@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hierarchical Spec Planning"
+  short_description: "Plan token-aware layered specs."
+  default_prompt: "Use $hierarchical-spec-planning to create or update layered specs with a spec tree, short summaries, and clear goal/implementation/spike boundaries."
