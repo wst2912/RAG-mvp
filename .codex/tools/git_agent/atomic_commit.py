@@ -1,4 +1,4 @@
-"""Create an explicit-file atomic commit after diff inspection."""
+"""Create an explicit-file atomic commit with compact diff inspection."""
 
 from __future__ import annotations
 
@@ -86,11 +86,20 @@ def ensure_files_exist(files: list[str]) -> None:
         raise AtomicCommitError(f"Cannot stage missing files: {', '.join(missing)}")
 
 
-def print_diff(label: str, diff_args: list[str]) -> str:
-    diff = run_git(diff_args).stdout
+def print_git_output(label: str, git_args: list[str], empty: str = "<none>") -> str:
+    output = run_git(git_args).stdout
     print(f"\n--- {label} ---")
-    print(diff if diff.strip() else "<no diff>")
-    return diff
+    print(output if output.strip() else empty)
+    return output
+
+
+def print_commit_summary(output: str) -> None:
+    lines = [line for line in output.splitlines() if line.strip()]
+    if not lines:
+        return
+    print(lines[0])
+    if len(lines) > 1:
+        print(lines[1])
 
 
 def create_atomic_commit(
@@ -104,6 +113,8 @@ def create_atomic_commit(
     author_name: str | None = None,
     author_email: str | None = None,
     identity_config: str | Path | None = None,
+    show_stat: bool = False,
+    show_diff: bool = False,
     dry_run: bool = False,
 ) -> str | None:
     if not files:
@@ -117,11 +128,16 @@ def create_atomic_commit(
     ensure_git_repo()
     ensure_files_exist(files)
 
-    print_diff("Unstaged diff for requested files", ["diff", "--", *files])
+    print("\n--- Requested files ---")
+    print("\n".join(files))
     run_git(["add", "--", *files])
-    staged_diff = print_diff("Staged diff", ["diff", "--staged"])
-    if not staged_diff.strip():
+    staged_names = print_git_output("Staged files", ["diff", "--staged", "--name-only"])
+    if not staged_names.strip():
         raise AtomicCommitError("No staged diff to commit.")
+    if show_stat:
+        print_git_output("Staged stat", ["diff", "--staged", "--stat"])
+    if show_diff:
+        print_git_output("Staged diff", ["diff", "--staged"], empty="<no diff>")
 
     try:
         message = build_commit_message(commit_type, summary, why, changes, notes, agent)
@@ -148,7 +164,8 @@ def create_atomic_commit(
         commit_cmd.extend(["-c", f"user.email={author_email}"])
     commit_cmd.extend(["commit", "-F", message_path])
 
-    run_git(commit_cmd, capture=False)
+    commit_output = run_git(commit_cmd).stdout
+    print_commit_summary(commit_output)
     return run_git(["rev-parse", "--short", "HEAD"]).stdout.strip()
 
 
@@ -164,6 +181,8 @@ def main() -> int:
     parser.add_argument("--author-name", help="Git author name. Defaults to .codex/agent.identity.toml when present.")
     parser.add_argument("--author-email", help="Git author email. Defaults to .codex/agent.identity.toml when present.")
     parser.add_argument("--identity-config", help="Path to identity config, or a project root containing .codex/agent.identity.toml.")
+    parser.add_argument("--show-stat", action="store_true", help="Print staged diff stat before committing.")
+    parser.add_argument("--show-diff", action="store_true", help="Print full staged diff before committing.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -179,6 +198,8 @@ def main() -> int:
             author_name=args.author_name,
             author_email=args.author_email,
             identity_config=args.identity_config,
+            show_stat=args.show_stat,
+            show_diff=args.show_diff,
             dry_run=args.dry_run,
         )
     except (AtomicCommitError, subprocess.CalledProcessError) as exc:
