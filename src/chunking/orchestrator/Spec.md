@@ -32,6 +32,7 @@ chunk_set, chunks = ChunkingOrchestrator(config=config).run(document)
 - Chunk 的 `chunk_set_id` 來自建立完成的 chunk set。
 - Chunk 的 `chunk_index` 來自 span descriptor。
 - Chunk 的 `content` 來自 `document.content[start_char:end_char]`。
+- Chunk 的 `start_char` 與 `end_char` 來自 span descriptor。
 - Span descriptor 的 `overlap_size` 與 `split_rule` 可用於 assembly/debug，但不進入目前 chunk schema。
 
 # Boundaries
@@ -52,6 +53,7 @@ Orchestrator 不負責：
 # Acceptance Checks
 - 給定 document 與合法 config，可以回傳一個 chunk set 與 ordered chunks。
 - 每個 chunk 的 content 來自 pipeline span descriptor 指定的 document content range。
+- 每個 chunk 的 `start_char` 與 `end_char` 對應該 content range。
 - 每個 chunk 都屬於回傳的 chunk set。
 - Chunk set 與 chunks 的 ID 符合 `schema/Spec.md`。
 - 回傳 chunks 必須依 `chunk_index` 升序排列。

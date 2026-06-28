@@ -92,6 +92,8 @@ MVP 的 chunking input 使用 parsing 產出的單一 `ParsedDocument` schema，
 | `chunk_set_id` | string | 是 | 所屬 chunk set 識別碼。 |
 | `chunk_index` | integer | 是 | chunk 在 chunk set 中的順序，從 `0` 開始。 |
 | `content` | string | 是 | chunk 文字內容。 |
+| `start_char` | integer | 是 | chunk content 在來源 document `content` 中的起始 character offset。 |
+| `end_char` | integer | 是 | chunk content 在來源 document `content` 中的結束 character offset。 |
 
 # ID 規則
 可呼叫的 ID generation 入口定義於 `id_generation/Spec.md`。
@@ -130,6 +132,7 @@ MVP 的 chunking input 使用 parsing 產出的單一 `ParsedDocument` schema，
 - `chunk_set.document_type` 必須是允許的 document type 值。
 - 每個 chunk 必須屬於一個 chunk set。
 - 同一個 chunk set 內的 `chunk_index` 必須唯一且可排序。
+- `chunk.content` 應等於來源 parsed document `content[start_char:end_char]`。
 - Doc 相關欄位應放在 chunk set，不應在每個 chunk 重複。
 - `title`、`labels`、`document_type` 是 chunk set 上的輕量 debug/search/display 欄位；其他 document metadata 應透過 document 反查。
 
@@ -138,11 +141,12 @@ MVP 的 chunking input 使用 parsing 產出的單一 `ParsedDocument` schema，
 - 給定一個 chunk set，可以產出一組 schema 合法且有序的 chunks。
 - 每個 chunk 都能透過 `chunk_set_id` 追溯到 chunk set。
 - 每個 chunk 都能透過 chunk set 追溯到 `document_id + document_hash`。
+- 每個 chunk 都保留 `start_char` 與 `end_char`，可回到來源 document content range。
 - 文件內容或 chunking config 改變時，可以判斷既有 chunk set 是否需要重建。
 - 每個 chunk 都能透過 `chunk_index` 還原 chunk set 內順序。
 - 同樣的 `document_id + document_hash + chunking_config_id` 會產生同樣的 `chunk_set_id`。
 - 同樣的 `chunk_set_id + chunk_index` 會產生同樣的 `chunk_id`。
 
 # 開放問題
-- 是否需要在未來加入 character offset 或 token offset？
+- 是否需要在未來加入 token offset？
 - Storage / ingest document schema 定案後，需同步本 spec 的 document 欄位語意與轉換責任。
