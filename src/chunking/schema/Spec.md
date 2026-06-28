@@ -1,17 +1,17 @@
 # 摘要
-- 本 spec 定義 chunking 層使用的 document、chunk set 與 chunk schema。
-- Document schema 代表已解析完成、可交給 chunking 的文件內容版本。
-- Document schema 是 chunking-facing input contract，未來需與 storage / ingest schema 同步。
+- 本 spec 定義 chunking 層使用的 parsed document contract、chunk set 與 chunk schema。
+- Parsed document schema 的 source of truth 由 `../../parsing/schema/Spec.md` 定義。
+- Chunking 消費 parsing 產出的 `ParsedDocument` required common fields。
 - Chunk set schema 代表某個 document hash 經某個 chunking config 產生的一批 chunks。
 - Chunk schema 代表 chunk set 內單一可檢索文字片段。
 - 文件來源、hash、type、title、labels 與 chunking config 放在 chunk set，避免每個 chunk 重複。
 - Chunk 只保留自身識別、所屬 chunk set、順序與內容。
-- 本 spec 不定義 parsing、embedding、儲存或搜尋 schema。
+- 本 spec 不重複定義 parsing、embedding、儲存或搜尋 schema。
 
 # 目的
-定義 chunking contract 所需的資料形狀，讓上游 parser、chunking implementation 與下游 embedding/indexing 能用一致欄位交換資料。
+定義 chunking contract 所需的資料形狀，讓上游 parsing、chunking implementation 與下游 embedding/indexing 能用一致欄位交換資料。`ParsedDocument` 的完整 schema 由 parsing 層維護；本 spec 只列出 chunking 會直接消費的欄位。
 
-# Document Schema
+# Parsed Document Input
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---:|---|
@@ -20,6 +20,8 @@
 | `content` | string | 是 | 已解析完成、可供 chunking 使用的完整文字內容。 |
 | `document_type` | string | 是 | 文件類型，用於選擇 chunking config 或 split priority。 |
 | `metadata` | object | 是 | 文件層 metadata。 |
+
+上述欄位必須與 `../../parsing/schema/Spec.md` 的 `ParsedDocument` required common fields 保持一致。
 
 # Document Type Values
 
@@ -42,6 +44,33 @@
 | `labels` | array[string] | 否 | 混合搜尋、分類或 debug 使用的標籤。 |
 | `created_at` | string | 否 | 文件建立時間，建議使用 ISO 8601。 |
 | `updated_at` | string | 否 | 文件更新時間，建議使用 ISO 8601。 |
+
+# Parsed Structure Consumption
+MVP 的 chunking input 使用 parsing 產出的單一 `ParsedDocument` schema，並以 `content` string 作為切分來源。
+
+未來若 parsing layer 能保留更完整的文件結構，應優先在同一個 `ParsedDocument` schema 上加入 optional structured fields，而不是改成多種 public document object。
+
+可擴充欄位類型：
+- `blocks`：依來源順序排列的 parsed blocks，例如 heading、paragraph、list、table、code block。
+- `sections`：由 parser 或 chunking 前處理推導出的 section ranges，例如 heading path 對應的內容範圍。
+- `source_spans`：可追溯到原始 content、頁面、行號、HTML node 或其他來源位置的 span metadata。
+
+結構化欄位應保留足夠位置資訊，例如：
+- `start_char`
+- `end_char`
+- `block_index`
+- `heading_level`
+- `heading_path`
+- `page_number`
+- `source_ref`
+
+規則：
+- `content` 仍是 required field，讓 plain text 與 fallback split rules 可穩定運作。
+- Structured fields 是 optional，chunking rules 可依 `document_type` 與欄位存在與否選擇使用。
+- 特定 chunking rule 可把 optional structured field 動態要求為 required，但必須在執行前 validation。
+- Document-level `metadata` 應保留 title、labels、created_at、updated_at 等文件層資訊，不應承載主要分段結構。
+- Heading 文字本身不足以作為分段依據；若要讓 chunking 使用 heading，應提供 heading block 的順序與範圍，或提供 section range。
+- 若 structured fields 缺失，chunking 應可回退到 `content` string-based splitting。
 
 # Chunk Set Schema
 
