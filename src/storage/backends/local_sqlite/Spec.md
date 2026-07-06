@@ -32,6 +32,7 @@ Examples：
 - `get_chunks` -> `SELECT ... FROM chunks WHERE chunk_id IN (...)`
 - `search_index` dense path -> sqlite-vec KNN query，再 join/lookup embedding 與 chunk identity
 - `search_index` sparse path -> MVP 可從 `embeddings.lexical_weights_json` 計算候選；未來可改由 sparse index table 加速
+- `delete_document_version` -> 依 `(document_id, document_hash)` 找到 chunk sets、chunks、embeddings 與 vec rows 後刪除
 
 規則：
 - SQL 是 backend implementation detail，不暴露給 repository caller。
@@ -82,6 +83,27 @@ chunks.chunk_id
 - `chunk_sets`
 
 這些表對齊 `StoredDocument` 與 `StoredChunkSet`，並與 `chunks` 透過 `chunk_set_id`、`document_id`、`document_hash` 建立追溯。
+
+# Delete Document Version
+Local SQLite backend 應實作 repository 的 `delete_document_version(document_id, document_hash)`。
+
+概念流程：
+
+```text
+document_id + document_hash
+-> chunk_sets
+-> chunks
+-> embeddings
+-> vec_embeddings
+-> delete embeddings / vec rows / chunks / chunk_sets / document
+```
+
+規則：
+- Delete scope 必須只包含指定 `(document_id, document_hash)`。
+- 刪除後 dense search 不應再透過 `vec_embeddings` 回傳該版本 chunks。
+- 刪除後 sparse search 不應再透過 `embeddings.lexical_weights_json` 回傳該版本 chunks。
+- 重複刪除同一 document version 應是 safe no-op 或明確 idempotent success。
+- 若 SQLite transaction 可用，應在同一 transaction 中刪除 record tables 與 vec table rows，避免 partial delete。
 
 # Dense Search
 Dense search 使用 sqlite-vec。
@@ -139,6 +161,7 @@ Local SQLite backend 負責：
 - SQL table persistence。
 - sqlite-vec dense index persistence/search。
 - JSON lexical weights persistence。
+- Document version deletion。
 - Structured filters 到 SQL 的轉譯。
 - Repository/indexes contract 的 local 實作。
 
@@ -155,6 +178,7 @@ Local SQLite backend 不負責：
 - 可以從 dense candidate row 找回 `chunk_id`。
 - 可以保存與讀回 lexical weights JSON。
 - Sparse search MVP 可以在小量資料上運作，即使尚未建立獨立 sparse index table。
+- 可以刪除指定 document version，且 search 不再回傳該版本 chunks。
 - `embedding_config_id` 命名清楚，不與 `document_hash` 混淆。
 
 # 開放問題

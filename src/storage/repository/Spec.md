@@ -4,6 +4,7 @@
 - Repository 使用 `schema/Spec.md` 定義的 records、request 與 candidates。
 - Repository 不暴露 backend vendor、DB table、collection 或 file layout。
 - Write APIs 應支援 idempotent writes，讓 indexing workflow 可安全重跑。
+- Delete APIs 應支援 indexing 更新文件時移除舊 document version records。
 - Record lookup/search 採 type-specific APIs。
 - `search_index` 的詳細語意由 `../indexes/Spec.md` 定義。
 
@@ -40,7 +41,33 @@ Input contract：
 - 空 `chunks` list 應為 no-op。
 - 空 `embeddings` list 應為 no-op。
 - Write API 不負責呼叫 parsing、chunking 或 embedding。
-- Write API 不負責決定何時刪除舊版本；delete/reindex policy 另行定義。
+- Write API 不負責決定何時刪除舊版本；indexing/reindex policy 決定何時呼叫 delete API。
+
+# Delete APIs
+MVP delete APIs：
+
+```python
+repository.delete_document_version(document_id, document_hash)
+```
+
+Input contract：
+- `document_id` 是文件穩定識別碼。
+- `document_hash` 是要刪除的文件內容版本。
+
+Expected deletion scope：
+- Matching `StoredDocument` record。
+- Matching `StoredChunkSet` records。
+- Chunks belonging to matching chunk sets。
+- Embeddings belonging to matching chunks across embedding configs。
+- Any dense/sparse physical index records belonging to those embeddings.
+
+規則：
+- Delete API 是 repository-level operation；workflow 不直接操作 backend tables 或 vector index。
+- Delete API 應是 idempotent：目標 document version 不存在時應成功或回傳明確 no-op result，不應造成錯誤狀態。
+- Delete API 不決定何時刪除；indexing workflow 決定更新策略。
+- Delete API 不刪除同一 `document_id` 的其他 `document_hash` versions。
+- Delete API 完成後，`search_index` 不應再回傳被刪除版本的 chunks。
+- Delete API 的 transaction boundary 由 backend 能力決定；MVP 應盡量避免 partial delete 造成 stale index records。
 
 # Read APIs
 MVP read APIs：
@@ -86,11 +113,13 @@ Idempotency keys：
 - Chunk set：`chunk_set_id`
 - Chunk：`chunk_id`
 - Embedding：`(embedding_config_id, chunk_id)`
+- Delete document version：`(document_id, document_hash)`
 
 規則：
 - 相同 idempotency key 與相同 payload 重複寫入應成功且不產生重複 records。
 - 相同 idempotency key 但 payload 不一致表示資料不一致，應視為 bug 或 storage corruption symptom。
 - MVP 應 fail fast 並回傳可讀錯誤；不應 silent overwrite。
+- 重複刪除相同 document version 應為 safe no-op 或明確 idempotent success。
 
 # Ordering
 - `get_chunks(chunk_ids)` 不要求依 input order 回傳。
@@ -102,6 +131,7 @@ Idempotency keys：
 Repository 負責：
 - 對 workflow 提供穩定 storage API。
 - 保存與查回 storage schema records。
+- 刪除指定 document version 相關 records。
 - 執行 index search entrypoint。
 - 套用 idempotency expectations。
 
@@ -116,6 +146,7 @@ Repository 不負責：
 
 # 驗收檢查
 - Indexing workflow 可以透過 repository 保存 document、chunk set、chunks 與 embeddings。
+- Indexing workflow 可以透過 repository 刪除舊 document version。
 - Retrieval workflow 可以透過 repository 執行 `search_index`。
 - Retrieval workflow 可以用 candidates 的 `chunk_id` 查回 chunks 與 chunk set/document metadata。
 - 重複寫入相同 records 不會產生 duplicate records。
@@ -123,5 +154,4 @@ Repository 不負責：
 
 # 開放問題
 - Not found 的統一 error code/message 或 result shape。
-- Document update/reindex API：指定參數後應處理舊版本共存、取代、停用或刪除策略。
-- Transaction boundary：保存 chunk set、chunks、embeddings 是否需要 atomic batch transaction；此決策可能受 DB/backend 能力影響。
+- Transaction boundary：保存 chunk set、chunks、embeddings 與刪除舊 document version 是否需要 atomic batch/reindex transaction；此決策可能受 DB/backend 能力影響。

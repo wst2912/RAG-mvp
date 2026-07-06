@@ -16,6 +16,7 @@ Plan and maintain short hierarchical specs. Read the spec tree and summaries fir
 5. Goal specs define stable goals and non-goals without fixing implementation.
 6. Implementation specs describe expected behavior, inputs, outputs, and boundaries, not current code details.
 7. Spike specs hold unknowns, investigations, important decisions, and remaining risk.
+8. For this repository, author specs in Traditional Chinese prose with English technical terms, identifiers, and API names unless the user or surrounding spec convention says otherwise.
 
 ## Resources
 - Use `assets/spec-tree-template.md` for the index.

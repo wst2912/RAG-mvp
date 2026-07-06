@@ -3,6 +3,7 @@
 - Storage 保存 parsing、chunking、embedding 產出的持久化資料。
 - Storage 提供 type-specific record lookup，也提供單一 index search entrypoint 給 retrieval 取得 candidates。
 - Storage 必須支援 document、chunk set、chunk、dense vector 與 lexical sparse weights 的追溯關係。
+- Storage MVP 應提供刪除 document version 的 repository API，供 indexing 更新文件時移除舊版本 records。
 - MVP 使用 `embedding_config_id` 作為 index scope，避免不同 embedding config 的 records 混查。
 - Dense 與 sparse representation 可由 backend 存在同一 record 或不同 physical index，但對上層使用同一 index search entrypoint。
 - MVP local backend 使用 SQLite 保存 records，並使用 sqlite-vec 保存 dense vector index。
@@ -48,6 +49,11 @@ Record lookup/search：
 - 依 object type 提供清楚的 lookup/search API。
 - 用於 indexing validation、retrieval hydration、debug 與 traceability。
 - 例：get document、get chunk set、get chunks、list chunk sets、get embeddings。
+
+Record deletion：
+- 提供 repository-level API 讓 indexing 刪除指定 document version。
+- 刪除應涵蓋該 document version 相關的 document record、chunk sets、chunks 與 embeddings。
+- Storage backend 必須確保刪除後 index search 不再回傳該舊版本 chunks。
 
 Index search：
 - 提供單一 index search entrypoint 給 retrieval 取得候選 chunks。
@@ -131,6 +137,10 @@ MVP 寫入類型：
 - Save chunks。
 - Save document embeddings，包括 dense vector 與 lexical weights。
 
+MVP 刪除類型：
+- Delete document version records by `(document_id, document_hash)`。
+- 刪除範圍包含 document、chunk sets、chunks、dense vector records 與 lexical sparse weight records。
+
 Idempotency 規則：
 - 相同 document identity 與 content version 重複寫入不應產生重複 document records。
 - 相同 `chunk_set_id` 重複寫入不應產生重複 chunk set。
@@ -142,6 +152,7 @@ Idempotency 規則：
 Storage 負責：
 - 保存與讀取 documents、chunk sets、chunks、dense vectors、lexical weights。
 - 提供 record lookup/search。
+- 刪除指定 document version records。
 - 提供 index search candidate retrieval。
 - 維護 document/chunk/embedding 追溯關係。
 - 用 `embedding_config_id` 隔離 embedding index scope。
@@ -179,6 +190,7 @@ Retrieval：
 - Storage 支援 dense vector 與 lexical sparse weights。
 - Storage 使用單一 index search entrypoint。
 - Record lookup/search 使用 type-specific APIs。
+- Repository 應支援刪除指定 document version，供 indexing 更新文件後移除舊版本。
 - `embedding_config_id` 是 index scope。
 - 在同一 embedding scope 內，`chunk_id` 是 dense/sparse record 對齊 key。
 - Storage 不做 final ranking。
@@ -189,3 +201,4 @@ Retrieval：
 - Retrieval workflow 可以用 candidate `chunk_id` 查回 chunk content 與 chunk set/document metadata。
 - 不同 `embedding_config_id` 的 embeddings 不會在同一次 index search 中混查。
 - 重跑相同 indexing inputs 不會產生重複 records。
+- 刪除指定 document version 後，retrieval 不會再搜尋到該版本的 chunks。

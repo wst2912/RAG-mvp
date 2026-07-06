@@ -20,21 +20,21 @@
 - 對 chunking edge cases 定義穩定行為。
 
 # 輸入
-TODO: 定義 parsed document schema。
+Parsed document schema 的 source of truth 由 `../parsing/schema/Spec.md` 定義；chunking schema 的 consumption contract 由 `schema/Spec.md` 定義。
 
 預期輸入類別：
-- Parsed complete document。
-- Document metadata。
-- Chunking config。
+- `ParsedDocument` required common fields：`document_id`、`document_hash`、`content`、`document_type`、`metadata`。
+- Document metadata，例如 title、labels、created_at、updated_at。
+- 已解析且通過 validation 的 chunking config。
 
 # 輸出
-TODO: 定義 chunk set 與 chunk schema。
+Chunk set 與 chunk schema 由 `schema/Spec.md` 定義。
 
 預期輸出類別：
-- Chunk set。
-- Chunks。
-- 順序資訊。
-- 來源文件追溯資訊。
+- Chunk set，包含 `chunk_set_id`、來源 document identity 與 `chunking_config_id`。
+- Chunks，包含 `chunk_id`、`chunk_set_id`、`chunk_index`、`content`、`start_char`、`end_char`。
+- 可依 `chunk_index` 還原的順序資訊。
+- 可透過 chunk set 追溯來源文件的欄位。
 
 # 邊界
 Chunking 負責：
@@ -67,8 +67,6 @@ Chunking 不負責：
 - Edge cases 在實作完成前必須有明確行為。
 
 # 開放問題
-- Parsed document schema 需要哪些必填欄位？
-- Chunk set metadata 需要哪些必填欄位？
 - Chunk 順序只使用 `chunk_index` 是否足夠，還是需要保留未來 character/token offsets 的空間？
 - 空文件、很短文件、很長段落、表格與 malformed text 應該如何處理？
 - 哪些 document types 需要先定義預設 chunking config？
