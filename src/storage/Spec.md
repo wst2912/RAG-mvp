@@ -48,7 +48,7 @@ Storage 提供兩類查詢能力。
 Record lookup/search：
 - 依 object type 提供清楚的 lookup/search API。
 - 用於 indexing validation、retrieval hydration、debug 與 traceability。
-- 例：get document、get chunk set、get chunks、list chunk sets、get embeddings。
+- 例：get document、get chunk set、get chunks、list chunks、list chunk sets、get embeddings。
 
 Record deletion：
 - 提供 repository-level API 讓 indexing 刪除指定 document version。

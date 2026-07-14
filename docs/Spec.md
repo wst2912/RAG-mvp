@@ -2,6 +2,7 @@
 - 本專案的目標是建立一個專注於 RAG 本身的系統。
 - 系統應支援資料寫入、文件切分、索引建立、搜尋與品質檢查。
 - 系統應能回傳與 query 相關的 top-k chunks。
+- 系統應提供 MVP runtime/session 與 local UI，讓使用者能啟動一次模型後互動式 indexing/retrieval。
 - 系統不負責把 chunks 與 prompt 組合後交給 LLM 產生格式化回答。
 - 系統應支援向量搜尋與關鍵字搜尋，並保留足夠 metadata 支援混合搜尋。
 - 系統應能追蹤文件與 chunks 的雙向關係，支援文件修改後重新處理。
@@ -55,6 +56,11 @@ Workflow modules 負責串接 capability modules 完成使用場景：
 - `indexing`：串接 parsing、chunking、embedding、storage，建立可搜尋資料。
 - `retrieval`：串接 embedding、storage、ranking，回傳與 query 相關的 top-k chunks。
 
+Runtime/interface modules 負責 process lifecycle 與使用者入口：
+- `runtime`：在 process 啟動時建立 shared repository/embedder/session，並提供 indexing/retrieval 的 session API。
+- `runtime/cli`：提供 local command-line interface，讓使用者在同一 session 中互動式 index 與 retrieve。
+- `runtime/web`：提供 MVP local web UI，讓使用者檢視 indexing chunks 與 retrieval results。
+
 目前不需要用目錄強制分成 `capabilities/` 與 `workflows/`；若未來模組數量增加，再考慮目錄分組。
 
 # 橫切能力規劃
@@ -80,6 +86,7 @@ Workflow modules 負責串接 capability modules 完成使用場景：
 # MVP 決策
 - `indexing` 與 `retrieval` 是 workflow modules，整合 capability modules 完成主要使用情境。
 - MVP process 可在啟動時載入 shared `Embedder`，過程中交替處理 indexing/retrieval requests，結束時由 caller/runtime 釋放資源。
+- MVP CLI 與 web UI 使用 runtime session 作為唯一入口，不直接繞過 session 操作 indexing/retrieval internals。
 - Retrieval candidate limits，例如 `dense_limit`、`sparse_limit`，與 final `top_k` 必須分開。
 - MVP final ranking 由 ranking module 負責，預設使用 RRF。
 - MVP dense retrieval metric 使用 cosine。

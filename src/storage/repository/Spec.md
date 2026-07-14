@@ -76,6 +76,7 @@ MVP read APIs：
 repository.get_document(document_id, document_hash)
 repository.get_chunk_set(chunk_set_id)
 repository.get_chunks(chunk_ids)
+repository.list_chunks(chunk_set_id)
 repository.list_chunk_sets(document_id, document_hash=None)
 repository.get_embeddings(chunk_ids, embedding_config_id)
 ```
@@ -83,6 +84,7 @@ repository.get_embeddings(chunk_ids, embedding_config_id)
 規則：
 - Read API 找不到資料時，必須明確表達 not found；整體 error code/message 格式尚未定案。
 - `get_chunks(chunk_ids)` 不要求依 input order 回傳；需要特定順序時由 caller 依 `chunk_id` 或 ranking 結果重排。
+- `list_chunks(chunk_set_id)` 應依 `chunk_index` ascending 回傳指定 chunk set 的 chunks，用於 debug、UI 與 chunking result inspection。
 - `list_chunk_sets(document_id, document_hash=None)` 用於從文件追溯 chunk sets。
 - `get_embeddings(chunk_ids, embedding_config_id)` 用於 debug、validation 或 hydration，不取代 index search。
 - Record lookup 不做 vector/sparse similarity search。
